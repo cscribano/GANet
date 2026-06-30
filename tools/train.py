@@ -1,6 +1,8 @@
 # Copyright (c) OpenMMLab. All rights reserved.
+import os
 import sys
-sys.path.insert(0,"./")
+PROJECT_ROOT = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
+sys.path.insert(0, PROJECT_ROOT)
 import argparse
 import copy
 import os
@@ -25,7 +27,6 @@ from mmdet.utils import (collect_env, get_device, get_root_logger,
                          replace_cfg_vals, setup_multi_processes,
                          update_data_root)
 from projects.plugin import *
-
 
 def parse_args():
     parser = argparse.ArgumentParser(description='Train a detector')
