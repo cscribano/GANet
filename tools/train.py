@@ -220,7 +220,8 @@ def main():
         train_cfg=cfg.get('train_cfg'),
         test_cfg=cfg.get('test_cfg'))
     model.init_weights()
-    model = torch.nn.SyncBatchNorm.convert_sync_batchnorm(model)
+    # when in single gpu use normal BN
+    # model = torch.nn.SyncBatchNorm.convert_sync_batchnorm(model)
     datasets = [build_dataset(cfg.data.train)]
     if len(cfg.workflow) == 2:
         val_dataset = copy.deepcopy(cfg.data.val)

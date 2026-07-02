@@ -67,7 +67,7 @@ class AttentionLayer(nn.Module):
         x = self.pre_conv(x)
         m_batchsize, _, height, width = x.size()
         if pos is not None:
-            x += pos
+            x = x + pos
         proj_query = self.query_conv(x).view(m_batchsize, -1,
                                              width * height).permute(0, 2, 1)
         proj_key = self.key_conv(x).view(m_batchsize, -1, width * height)
@@ -315,7 +315,7 @@ class DeformFPN(nn.Module):
             # 对这3个特征进行逆序操作，只训练3-1次就可以
             prev_shape = laterals[i - 1].shape[2:]
             # 前一个也就是上面的那个
-            laterals[i - 1] += F.interpolate(
+            laterals[i - 1] = laterals[i - 1] + F.interpolate(
                 laterals[i], size=prev_shape, **self.upsample_cfg)
             # 将本特征上采样后加到上面的那个
             if i-1 == 0:

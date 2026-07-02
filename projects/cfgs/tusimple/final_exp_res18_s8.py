@@ -1,7 +1,7 @@
 from projects.cfgs.tusimple.test_common_s8 import *
 from projects.cfgs.tusimple.common import *
 
-batch_size = 32
+batch_size = 4
 num_workers = 4
 work_dir = './work_dirs/tusimple/small'
 load_from = None
@@ -121,26 +121,28 @@ data = dict(
     workers_per_gpu=num_workers,
     train=dict(
         type=dataset_type,
+        torch_file = "/home/michelem/GANet/train_gt.pt",
         data_root=data_root,
-        data_list=train_data_list,
         pipeline=train_pipeline,
         test_mode=False,
         work_dir=work_dir,
+        split_folder="train",
     ),
     val=dict(
         type=dataset_type,
+        torch_file = "/home/michelem/GANet/val_gt.pt",
         data_root=data_root,
-        data_list=val_data_list,
         pipeline=val_pipeline,
         test_mode=False,
         work_dir=work_dir,
+        split_folder="val",
     ),
     test=dict(
         type=dataset_type,
+        torch_file = "/home/michelem/GANet/test_gt.pt",
         data_root=data_root,
-        data_list=test_data_list,
-        test_suffix='.jpg',
         pipeline=val_pipeline,
         test_mode=True,
         work_dir=work_dir,
+        split_folder="test",
     ))

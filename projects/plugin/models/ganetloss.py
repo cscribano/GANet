@@ -36,8 +36,8 @@ def _neg_loss(pred, gt, channel_weights=None):
         for i in range(len(channel_weights)):
             p = pos_loss[:, i, :, :].sum() * channel_weights[i]
             n = neg_loss[:, i, :, :].sum() * channel_weights[i]
-            pos_loss_sum += p
-            neg_loss_sum += n
+            pos_loss_sum = pos_loss_sum + p
+            neg_loss_sum = neg_loss_sum + n
         pos_loss = pos_loss_sum
         neg_loss = neg_loss_sum
     if num_pos > 2:

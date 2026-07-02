@@ -1,17 +1,11 @@
 """
     config file of the small version of GANet for tusimple
 """
-dataset_type = 'TuSimpleDataset'
-data_root = "/data2/hrz/datasets/tusimple"
-train_data_list = [
-            data_root + '/label_data_0313.json',
-            data_root + '/label_data_0531.json',
-            data_root + '/label_data_0601.json'
-        ]
-val_data_list = [data_root + '/test_label.json'] # test_baseline
-test_data_list = [data_root + '/test_label.json']
+dataset_type = 'BDD100KDataset'
+data_root = "/home/michelem/GANet/"
+
 num_lane_classes = 1
-max_lane_num = 6 # 这个只用于创建align的车道target(用于deform点的监督)
+max_lane_num = 100 # 这个只用于创建align的车道target(用于deform点的监督)
 img_norm_cfg = dict(
     mean=[75.3, 76.6, 77.6], std=[50.5, 53.8, 54.3], to_rgb=False)
 ori_scale = (1280, 720)

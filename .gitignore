@@ -13,3 +13,9 @@ cookies.txt
 /build
 a.txt
 mmdetection/
+*.pt
+tf_logs/
+bdd100k/
+*.log
+*.log.json
+.eggs/
