@@ -2,15 +2,15 @@
     config file of the small version of GANet for tusimple
 """
 dataset_type = 'BDD100KDataset'
-data_root = "/home/michelem/GANet/"
+data_root = "/home/mmenabeni/michele/GANet"
 
-num_lane_classes = 1
+num_lane_classes = 8
 max_lane_num = 100 # 这个只用于创建align的车道target(用于deform点的监督)
 img_norm_cfg = dict(
     mean=[75.3, 76.6, 77.6], std=[50.5, 53.8, 54.3], to_rgb=False)
 ori_scale = (1280, 720)
-crop_bbox = [0, 160, 1280, 720]
-img_scale = (800, 320)
+img_scale = (640, 360)
+crop_bbox = [0, 20, 640, 340]
 
 optimizer = dict(type='Adam', lr=1e-3, betas=(0.9, 0.999), eps=1e-8) 
 optimizer_config = dict(grad_clip=dict(max_norm=35, norm_type=2)) 
@@ -21,19 +21,19 @@ lr_config = dict(
     warmup_ratio=1.0 / 10, # LR used at the beginning of warmup equals to warmup_ratio * initial_lr
     min_lr=1e-5)
 
-workflow = [('train', 1000)] 
+workflow = [('train', 300)] 
 runner = dict(type='EpochBasedRunner', max_epochs=300)
 dist_params = dict(backend='nccl')
 
 find_unused_parameters=True
 
-checkpoint_config = dict(interval=40)
-evaluation = dict(interval=5,save_best="F1",greater_keys=['F1'])
+checkpoint_config = dict(interval=30)
+evaluation = dict(interval=1, save_best="F1", greater_keys=['F1'])
 log_level = 'INFO'
 log_config = dict(
     interval=1,
     hooks=[
-        dict(type='TextLoggerHook'),
+        dict(type='TextLoggerHook', interval = 50),
         dict(type='TensorboardLoggerHook'),
     ])
 
@@ -42,6 +42,7 @@ train_compose = dict(bboxes=False, keypoints=True, masks=False)
 
 train_al_pipeline = [
     dict(type='Compose', params=train_compose),
+    dict(type='Resize', height=img_scale[1], width=img_scale[0], p=1),
     dict(
         type='Crop',
         x_min=crop_bbox[0],
@@ -50,7 +51,6 @@ train_al_pipeline = [
         y_max=crop_bbox[3],
         p=1),
     dict(type='HorizontalFlip', p=0.5),
-    dict(type='Resize', height=img_scale[1], width=img_scale[0], p=1),
     dict(
         type='OneOf',
         transforms=[
@@ -84,24 +84,16 @@ train_al_pipeline = [
         rotate_limit=10,
         border_mode=0,
         p=0.6),
-    dict(
-        type='RandomResizedCrop',
-        height=img_scale[1],
-        width=img_scale[0],
-        scale=(0.8, 1.2),
-        ratio=(1.7, 2.7),
-        p=0.6),
-    dict(type='Resize', height=img_scale[1], width=img_scale[0], p=1),
 ]
 
 val_al_pipeline = [
     dict(type='Compose', params=train_compose),
+    dict(type='Resize', height=img_scale[1], width=img_scale[0], p=1),
     dict(
         type='Crop',
         x_min=crop_bbox[0],
         x_max=crop_bbox[2],
         y_min=crop_bbox[1],
         y_max=crop_bbox[3],
-        p=1),
-    dict(type='Resize', height=img_scale[1], width=img_scale[0], p=1),
-]
+        p=1)
+    ]

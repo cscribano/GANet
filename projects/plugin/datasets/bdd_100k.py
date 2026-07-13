@@ -16,7 +16,7 @@ import torch
 from tools.ganet.tusimple.tusimple_evaluate import LaneEval
 from projects.plugin.datasets.pipelines.lane_target_collect import *
 from projects.plugin.datasets.pipelines.albumentation import *
-
+from .lane_metric import LaneF1Metric
 @DATASETS.register_module()
 class BDD100KDataset(CustomDataset):
 
@@ -153,14 +153,117 @@ class BDD100KDataset(CustomDataset):
         return save_file
 
     def evaluate(self, outputs, **eval_kwargs):
-        pr_file = self.format_results(outputs)
-        assert len(self.data_list) == 1
-        gt_file = self.data_list[0]
-        metric = LaneEval.bench_one_submit(pr_file, gt_file)
-        if self.check_or_not: 
-            z_metric = self.check(pr_file)
-            metric.update(**z_metric)
-        return metric
+        """
+        Valuta le predizioni del modello usando LaneF1Metric su GPU, 
+        includendo le classi predette dal network.
+        """
+        # Estrai il tipo di matching da eval_kwargs, default a "polyline"
+        metric_matching = eval_kwargs.get('metric_matching', 'polyline')
+
+        # Identifica il device corrente (GPU se disponibile)
+        device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+        
+        # Recupera le dimensioni dell'immagine se serve il matching "mask"
+        img_shape = (640, 320)
+        
+        # Inizializza la metrica e spostala sulla GPU
+        metric = LaneF1Metric(
+            thresholds_px=(5.0, 10.0, 20.0),
+            thresholds_iou=(0.5, 0.75),
+            matching=metric_matching,
+            image_size=img_shape,
+            dist_sync_on_step=False,
+            sync_on_compute=False   
+        ).to(device)
+
+        self.logger.info(f"Iniziando la valutazione con LaneF1Metric ({metric_matching}) su {device}...")
+        
+        for idx, output in enumerate(outputs):
+            # ==========================================
+            # 1. PREPARAZIONE GROUND TRUTH
+            # ==========================================
+            lanes_gt, classes_gt, id_instances = self.load_labels(idx, 0, 0)
+            gt_formatted = []
+            img_meta = output['img_metas']
+            
+            ori_scale = (1280, 720)
+            img_scale = (640, 360)
+            crop_bbox = [0, 20, 640, 340]
+            
+            # Calcoliamo di quanto il Resize ha rimpicciolito l'immagine (0.5 in entrambi gli assi)
+            ratio_x = img_scale[0] / ori_scale[0]  
+            ratio_y = img_scale[1] / ori_scale[1]  
+            
+            for lane, cls in zip(lanes_gt, classes_gt):
+                if len(lane) < 4: continue
+                
+                pts = torch.tensor(lane, dtype=torch.float32, device=device).view(-1, 2)
+                
+                # 1. Scaliamo i punti GT alla dimensione post-resize (640x360)
+                pts[:, 0] *= ratio_x
+                pts[:, 1] *= ratio_y
+                
+                # 2. Filtriamo i punti che cadono fuori dal Crop Bounding Box.
+                # Se cadono a Y < 20 o Y > 340, il network non li ha visti durante il train!
+                valid_mask = (pts[:, 0] >= crop_bbox[0]) & (pts[:, 0] <= crop_bbox[2]) & \
+                             (pts[:, 1] >= crop_bbox[1]) & (pts[:, 1] <= crop_bbox[3])
+                
+                pts = pts[valid_mask]
+                
+                # Aggiungiamo la linea solo se sopravvivono abbastanza punti validi nel crop
+                if pts.shape[0] >= 2:
+                    final_cls = int(cls)
+                    gt_formatted.append({
+                        "points": pts, 
+                        "class": final_cls, 
+                    })
+
+            # ==========================================
+            # 2. PREPARAZIONE PREDITTIONI
+            # ==========================================
+            # Unpack del post-processor modificato (ora contiene anche class_ids)
+            result, virtual_center, class_ids, cluster_center = output['final_dict_list']
+            pred_formatted = []
+            
+            # Itera simultaneamente sulle lane predetta e sulla sua classe assegnata dal grouping
+            for p_lane, cls in zip(result, class_ids):
+                # p_lane è una lista di tuple: [(x1,y1), (x2,y2), ...]
+                pts = torch.tensor(p_lane, dtype=torch.float32, device=device).view(-1, 2)
+                
+                if pts.shape[0] >= 2: # Minimo 2 punti per formare una polyline
+                    pred_formatted.append({"points": pts, "class": cls})
+
+            # ==========================================
+            # 3. AGGIORNAMENTO METRICA
+            # ==========================================
+            metric.update([pred_formatted], [gt_formatted])
+
+        # ==========================================
+        # 4. CALCOLO RISULTATI FINALI
+        # ==========================================
+        metric_results = metric.compute()
+        metric.reset()
+
+        # Converte i tensori di PyTorch in float/scalari per il logger di MMDetection
+        eval_results = {}
+        for k, v in metric_results.items():
+            if torch.is_tensor(v):
+                val = v.item()
+                # Se è un NaN gestiamo con 0.0
+                eval_results[k] = 0.0 if np.isnan(val) else val
+            else:
+                eval_results[k] = v
+        if 'f1_10' in eval_results:
+            eval_results['F1'] = eval_results['f1_10']
+        elif 'f1_0.5' in eval_results: # nel caso tu usi le mask (IoU) invece che px
+            eval_results['F1'] = eval_results['f1_0.5']
+        else:
+            eval_results['F1'] = 0.0
+        
+        for k, v in eval_results.items():
+            self.logger.info(f"{k}: {v:.4f}")
+
+        return eval_results
     
     def open_check(self):
         self.check_or_not=True

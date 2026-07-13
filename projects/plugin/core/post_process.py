@@ -138,7 +138,7 @@ def group_points(seeds, center_seeds, thr, by_center_thr=None):
     return groups, groups_centers
 
 
-def group_points_fast(seeds, center_seeds, thr, by_center_thr=None):
+def group_points_fast(seeds, center_seeds, class_seeds, thr, by_center_thr=None):
     def update_coords_fast(points, thr=5):
         groups = []
         groups_centers = []
@@ -152,15 +152,17 @@ def group_points_fast(seeds, center_seeds, thr, by_center_thr=None):
         # print('group size: {}   cluster thr: {}'.format(len(groups), thr))
         return groups, groups_centers
 
-    def update_coords_fast_by_center(points, cluster_centers, thr=5, by_center_thr=5):
+    def update_coords_fast_by_center(points, cluster_centers, classes, thr=5, by_center_thr=5):
         groups = []
         groups_centers = []
         groups_centers_mean = []
+        groups_classes = []
         # group centers first
-        for cluster_center in cluster_centers:
+        for cluster_center, class_id in zip(cluster_centers, classes):
             idx_group = search_groups(cluster_center, groups_centers, thr)
             if idx_group < 0:
                 groups_centers.append([cluster_center])
+                groups_classes.append(class_id)
             else:
                 groups_centers[idx_group].append(cluster_center)
         # choose mean center
@@ -176,7 +178,9 @@ def group_points_fast(seeds, center_seeds, thr, by_center_thr=None):
                 # groups.append([(idx, align, center)])
                 continue
             else:
-                groups[idx_group].append((idx, align, center))  # belong to one line or nearby points
+                assigned_class = groups_classes[idx_group]
+                # Salviamo la classe dentro il punto ereditata dal centro!
+                groups[idx_group].append((idx, align, center, assigned_class))
         # TODO
         # print('group size: {}  cluster thr: {} cluster by center thr {}'.format(len(groups),
         #                                                                         thr,
@@ -189,6 +193,7 @@ def group_points_fast(seeds, center_seeds, thr, by_center_thr=None):
     else:
         groups, groups_centers = update_coords_fast_by_center(points=seeds,
                                                               cluster_centers=center_seeds,
+                                                              classes=class_seeds,
                                                               thr=by_center_thr,
                                                               by_center_thr=by_center_thr)
     return groups, groups_centers
@@ -218,34 +223,38 @@ class PostProcessor(object):
             points = []
             centers = []
             if len(group) > 1:
+                real_class = group[0][3] 
+                
                 for point in group:
+                    # point[1] è align, point[2] è center
                     points.append([point[1][0] * self.hm_down_scale, point[1][1] * self.hm_down_scale])
-                    centers.append([point[-1][0] * self.hm_down_scale, point[-1][1] * self.hm_down_scale])
-                # points = ploy_fitting_cube(points, h=320, w=800, sample_num=150)
+                    centers.append([point[2][0] * self.hm_down_scale, point[2][1] * self.hm_down_scale])
                 lanes.append(
                     dict(
-                        id_class=lane_idx,
-                        points=points,
-                        centers=centers,
+                        id_class = lane_idx,
+                        pred_class = real_class,
+                        points = points,
+                        centers = centers,
                     )
                 )
         for center_idx, center in enumerate(cpt_groups):
             cluster_center = [center[0] * self.hm_down_scale, center[1] * self.hm_down_scale]
             cluster_centers.append(
                 dict(
-                    id_class=center_idx,
-                    center=cluster_center,
+                    id_class = center_idx,
+                    center = cluster_center,
                 )
             )
         return lanes, cluster_centers
     
     def __call__(self, output, img_metas):
         output = list(output)
-        cpt_seeds, kpt_seeds = output[0], output[1]
+        cpt_seeds, class_seeds, kpt_seeds = output[0], output[1], output[2]
 
         if self.group_fast is True:
             kpt_groups, cpt_groups = group_points_fast(kpt_seeds,
                                                        cpt_seeds,
+                                                       class_seeds,
                                                        self.cluster_thr,
                                                        self.cluster_by_center_thr)
         else:
@@ -254,9 +263,10 @@ class PostProcessor(object):
                                                   self.cluster_thr,
                                                   self.cluster_by_center_thr)
 
+
         lanes, cluster_centers = self.lane_post_process(kpt_groups, cpt_groups)
 
-        result, virtual_center, cluster_center = adjust_result(
+        result, virtual_center, class_ids, cluster_center = adjust_result(
             lanes=lanes, 
             centers=cluster_centers, 
             crop_bbox=self.crop_bbox,
@@ -265,7 +275,7 @@ class PostProcessor(object):
         )
 
         return dict(
-            final_dict_list = [result, virtual_center, cluster_center],
+            final_dict_list = [result, virtual_center, class_ids, cluster_center],
             img_metas = img_metas,
         )
 
@@ -289,6 +299,7 @@ def adjust_result(lanes, centers, crop_bbox, img_metas, points_thr):
     results = []
     virtual_centers = []
     cluster_centers = []
+    class_ids = []
     if lanes is not None:
         for key in range(len(lanes)):
             pts = []
@@ -296,16 +307,19 @@ def adjust_result(lanes, centers, crop_bbox, img_metas, points_thr):
             for pt in lanes[key]['points']:
                 pt[0] = int(pt[0] * ratio_x + offset_x)
                 pt[1] = int(pt[1] * ratio_y + offset_y)
-                pts.append(tuple(pt))
+                if tuple(pt) not in (pts):
+                    pts.append(tuple(pt))
             for ct in lanes[key]['centers']:
                 ct[0] = int(ct[0] * ratio_x + offset_x)
                 ct[1] = int(ct[1] * ratio_y + offset_y)
-                cts.append(tuple(ct))
-            # print('lane {} ====== \npoint nums {}'.format(key, len(pts)))
-            # print('lane {} ====== \n point coord {}  \nvirtual center coord {}'.format(key, pts, cts))
+                if tuple(ct) not in (cts):
+                    cts.append(tuple(ct))
+            class_id = lanes[key]['pred_class']
+            # print('\n lane {} ====== \n point coord {}  \nvirtual center coord {}, class: {} \n ========='.format(key, pts, cts, class_id))
             if len(pts) > points_thr:
                 results.append(pts)
                 virtual_centers.append(cts)
+                class_ids.append(class_id)
         # print('lane number:{}  virtual center number:{}'.format(len(results), len(virtual_centers)))
     if centers is not None:
         for center in centers:
@@ -314,4 +328,4 @@ def adjust_result(lanes, centers, crop_bbox, img_metas, points_thr):
             center_coord[1] = int(center_coord[1] * ratio_y + offset_y)
             cluster_centers.append(tuple(center_coord))
 
-    return results, virtual_centers, cluster_centers
+    return results, virtual_centers, class_ids, cluster_centers

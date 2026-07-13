@@ -1,9 +1,9 @@
 from projects.cfgs.tusimple.test_common_s8 import *
 from projects.cfgs.tusimple.common import *
 
-batch_size = 4
-num_workers = 4
-work_dir = './work_dirs/tusimple/small'
+batch_size = 64
+num_workers = 32
+work_dir = './work_dirs/bdd100k/small'
 load_from = None
 resume_from = None
 
@@ -46,7 +46,7 @@ model = dict(
             attn_out_dims=[attn_out_dim, attn_out_dim],
             strides=[1, 1],
             ratios=[4, 4],
-            pos_shape=(1, 10, 25),
+            pos_shape=(1, 10, 20),
         ),
         dcn_point_num=dcn_point_num,
         deconv_layer=deconv_layer,
@@ -121,28 +121,28 @@ data = dict(
     workers_per_gpu=num_workers,
     train=dict(
         type=dataset_type,
-        torch_file = "/home/michelem/GANet/train_gt.pt",
+        torch_file = "/home/mmenabeni/michele/GANet/train_gt.pt",
         data_root=data_root,
         pipeline=train_pipeline,
         test_mode=False,
         work_dir=work_dir,
         split_folder="train",
     ),
-    val=dict(
+    test=dict(
         type=dataset_type,
-        torch_file = "/home/michelem/GANet/val_gt.pt",
+        torch_file = "/home/mmenabeni/michele/GANet/val_gt.pt",
         data_root=data_root,
         pipeline=val_pipeline,
         test_mode=False,
         work_dir=work_dir,
         split_folder="val",
     ),
-    test=dict(
+    val=dict(
         type=dataset_type,
-        torch_file = "/home/michelem/GANet/test_gt.pt",
+        torch_file = "/home/mmenabeni/michele/GANet/val_gt.pt",
         data_root=data_root,
         pipeline=val_pipeline,
         test_mode=True,
         work_dir=work_dir,
-        split_folder="test",
+        split_folder="val",
     ))
