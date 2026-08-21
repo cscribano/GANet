@@ -75,23 +75,23 @@ class GANet(SingleStageDetector):
         img = mmcv.imread(img) # resize get
         img = img.copy()
 
-        img_pred, img_gt, img_vc, img_cc = vis_one(img, result) 
+        img_pred, img_gt= vis_one(img, result) 
 
         img1 = np.concatenate([img_pred,img_gt],axis=0) # (590, 1640, 3) (0,)
-        img2 = np.concatenate([img_vc,img_cc],axis=0)
-        img = np.concatenate([img1,img2],axis=1)
+        # img2 = np.concatenate([img_vc,img_cc],axis=0)
+        # img = np.concatenate([img1,img2],axis=1)
         
         if out_file:
             mmcv.mkdir_or_exist(os.path.dirname(out_file))
-            mmcv.imwrite(img, out_file)
+            mmcv.imwrite(img1, out_file)
         else:
-            return img
+            return img1
 
 
 
 def vis_one(img_, output, lane_width=7): 
     # dict_keys(['decode_dict', 'group_dict_list', 'final_dict_list', 'img_metas'])
-    result, virtual_center, cluster_center = output['final_dict_list']
+    result, virtual_center, class_ids,  cluster_center = output['final_dict_list']
     # result = [t['keypt'] for t in result]
     # cluster_center = [t['startpt'] for t in result]
     # virtual_center = [t['startpt_pred'] for t in result]
@@ -107,90 +107,32 @@ def vis_one(img_, output, lane_width=7):
 
     for idx, lane in enumerate(result):
         lane_tuple = [tuple(p) for p in lane]
+        lane_tuple = [(int(p[0] * 2), int(p[1] * 2)) for p in lane_tuple]
         PIL.ImageDraw.Draw(img_pil).line(
-            xy=lane_tuple, fill=COLORS[idx + 1], width=lane_width)
+            xy=lane_tuple, fill=COLORS[class_ids[idx]], width=lane_width)
 
-    for idx, vp in enumerate(virtual_center):
-        vp_tuple = [tuple(p) for p in vp]
-        for _vp in vp_tuple:
-            cv2.circle(img=img_cc, center=_vp, radius=3, color=COLORS[idx + 1], thickness=-1) 
+    # for idx, vp in enumerate(virtual_center):
+    #     vp_tuple = [tuple(p) for p in vp]
+    #     for _vp in vp_tuple:
+    #         cv2.circle(img=img_cc, center=_vp, radius=3, color=COLORS[idx + 1], thickness=-1) 
 
-    for idx, cp in enumerate(cluster_center): # [(12, 426), (140, 692), (1164, 692), (1228, 412)]
-        cv2.circle(img=img_vc, center=tuple(cp), radius=10, color=COLORS[idx + 1], thickness=-1)
-        cv2.circle(img=img_cc, center=tuple(cp), radius=40, color=COLORS[idx + 1], thickness=3)
+    # for idx, cp in enumerate(cluster_center): # [(12, 426), (140, 692), (1164, 692), (1228, 412)]
+    #     cv2.circle(img=img_vc, center=tuple(cp), radius=10, color=COLORS[idx + 1], thickness=-1)
+    #     cv2.circle(img=img_cc, center=tuple(cp), radius=40, color=COLORS[idx + 1], thickness=3)
 
     img_pred = np.array(img_pil, dtype=np.uint8)
 
     if 'gt_points_for_show' in img_metas:
+        print(img_metas.keys())
         gt_lanes = img_metas['gt_points_for_show']
+        gt_classes = img_metas['id_classes']
         gt_lanes = [[(lane[2*i],lane[2*i+1]) for i in range(len(lane)//2)] for lane in gt_lanes]
         for idx, lane in enumerate(gt_lanes):
             lane_tuple = [tuple(p) for p in lane]
             PIL.ImageDraw.Draw(img_gt_pil).line(
-                xy=lane_tuple, fill=COLORS[idx + 1], width=lane_width)
+                xy=lane_tuple, fill=COLORS[gt_classes[idx]], width=lane_width)
         img_gt = np.array(img_gt_pil, dtype=np.uint8)
 
-    return img_pred, img_gt, img_vc, img_cc
+    return img_pred, img_gt #, img_vc, img_cc
 
-COLORS = [
-    (255, 0, 0),
-    (0, 255, 0),
-    (0, 0, 255),
-    (255, 255, 0),
-    (255, 0, 255),
-    (0, 255, 255),
-    (128, 255, 0),
-    (255, 128, 0),
-    (128, 0, 255),
-    (255, 0, 128),
-    (0, 128, 255),
-    (0, 255, 128),
-    (128, 255, 255),
-    (255, 128, 255),
-    (255, 255, 128),
-    (60, 180, 0),
-    (180, 60, 0),
-    (0, 60, 180),
-    (0, 180, 60),
-    (60, 0, 180),
-    (180, 0, 60),
-    (255, 0, 0),
-    (0, 255, 0),
-    (0, 0, 255),
-    (255, 255, 0),
-    (255, 0, 255),
-    (0, 255, 255),
-    (128, 255, 0),
-    (255, 128, 0),
-    (128, 0, 255),
-    (255, 0, 0),
-    (0, 255, 0),
-    (0, 0, 255),
-    (255, 255, 0),
-    (255, 0, 255),
-    (0, 255, 255),
-    (128, 255, 0),
-    (255, 128, 0),
-    (128, 0, 255),
-    (255, 0, 128),
-    (0, 128, 255),
-    (0, 255, 128),
-    (128, 255, 255),
-    (255, 128, 255),
-    (255, 255, 128),
-    (60, 180, 0),
-    (180, 60, 0),
-    (0, 60, 180),
-    (0, 180, 60),
-    (60, 0, 180),
-    (180, 0, 60),
-    (255, 0, 0),
-    (0, 255, 0),
-    (0, 0, 255),
-    (255, 255, 0),
-    (255, 0, 255),
-    (0, 255, 255),
-    (128, 255, 0),
-    (255, 128, 0),
-    (128, 0, 255),
-]
+COLORS = [(153, 255, 102), (255,255,255), (0, 255, 255), (52, 255, 52), (51, 153, 51), (0,255,0), (153,51,51), (0,0,255), (255, 0, 0)]

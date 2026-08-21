@@ -6,7 +6,7 @@ from scipy.optimize import linear_sum_assignment
 import cv2
 import numpy as np
 from typing import Optional, Tuple
-#DEBUG = False
+DEBUG = False
 
 class LaneF1Metric(Metric):
     higher_is_better = True
@@ -248,24 +248,30 @@ class LaneF1Metric(Metric):
                 for g in gt_lanes
             ]
 
-            """print(thickness_px)
             debug_pred = torch.stack(pred_masks, dim=0).max(dim=0)[0] * 255
             debug_gt = torch.stack(gt_masks, dim=0).max(dim=0)[0] * 255
 
-            cv2.imshow("p_mask", debug_pred.cpu().numpy())
-            cv2.imshow("g_mask", debug_gt.cpu().numpy())
+            cv2.imwrite("p_mask.png", debug_pred.cpu().numpy())
+            cv2.imwrite("g_mask.png", debug_gt.cpu().numpy())
 
-            while cv2.waitKey(1) != ord('q'):
-                pass"""
-
+            # while cv2.waitKey(1) != ord('q'):
+            #     pass
+            count_err = 0
+            count_g = 0
+            # print(pred_lanes[0])
             for i, pred in enumerate(pred_lanes):
                 for j, gt in enumerate(gt_lanes):
                     if pred["class"] != gt["class"]:
+                        # print(pred['class'])
+                        # print(gt["class"])
+                        count_err += 1 
                         continue
+                    count_g +=1
 
                     pred_mask = pred_masks[i]
                     gt_mask = gt_masks[j]
                     cost[i, j] = self._iou_distance(pred_mask, gt_mask)
+            # print("count err:", count_err, "count giusto", count_g)
         else:
             raise ValueError
 
@@ -287,6 +293,7 @@ class LaneF1Metric(Metric):
                 cond = d <= threshold
 
             if torch.isfinite(d) and cond:
+                # print(f" {pred_lanes[i]} -- {gt_lanes[j]}, {cost[i, j]}")
                 matches.append((i, j, float(d.item())))
 
         tp = len(matches)
@@ -304,7 +311,7 @@ class LaneF1Metric(Metric):
             for k, thr in enumerate(self.thresholds):
 
                 #---------- debug
-                """if DEBUG:
+                if DEBUG:
                     ps = []
                     gs = []
                     for pred in pred_lanes:
@@ -321,11 +328,11 @@ class LaneF1Metric(Metric):
                     p_mask = lanes_to_mask(ps, 320, 640)
                     g_mask = lanes_to_mask(gs, 320, 640)
 
-                    cv2.imshow("p_mask", p_mask)
-                    cv2.imshow("g_mask", g_mask)
+                    cv2.imwrite("p_mask.png", p_mask)
+                    cv2.imwrite("g_mask.png", g_mask)
 
-                    while cv2.waitKey(1) != ord('q'):
-                        pass
+                    # while cv2.waitKey(1) != ord('q'):
+                    #     pass
                 #------------"""
 
                 tp, fp, fn, err, nm = self._match_once(pred_lanes, gt_lanes, thr)
@@ -340,6 +347,8 @@ class LaneF1Metric(Metric):
         tp = self.tp.float()
         fp = self.fp.float()
         fn = self.fn.float()
+
+        print(f"TP: {tp}, FP: {fp}, FN: {fn}")
 
         precision = tp / (tp + fp).clamp_min(1)
         recall = tp / (tp + fn).clamp_min(1)
@@ -367,7 +376,7 @@ class LaneF1Metric(Metric):
         return results
 
 
-"""def lanes_to_mask(lanes, h, w):
+def lanes_to_mask(lanes, h, w):
     gt_mask = np.zeros((h, w), dtype=np.uint8)
     for points in lanes:
         points = points.astype(np.int32)
@@ -376,5 +385,5 @@ class LaneF1Metric(Metric):
         points = points.reshape((-1, 1, 2))
         gt_mask = cv2.polylines(gt_mask, [points], False, (255,255,255), 2)
 
-    return gt_mask"""
+    return gt_mask
 

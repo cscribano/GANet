@@ -158,7 +158,7 @@ class BDD100KDataset(CustomDataset):
         includendo le classi predette dal network.
         """
         # Estrai il tipo di matching da eval_kwargs, default a "polyline"
-        metric_matching = eval_kwargs.get('metric_matching', 'polyline')
+        metric_matching = "mask"
 
         # Identifica il device corrente (GPU se disponibile)
         device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -233,9 +233,6 @@ class BDD100KDataset(CustomDataset):
                 if pts.shape[0] >= 2: # Minimo 2 punti per formare una polyline
                     pred_formatted.append({"points": pts, "class": cls})
 
-            # ==========================================
-            # 3. AGGIORNAMENTO METRICA
-            # ==========================================
             metric.update([pred_formatted], [gt_formatted])
 
         # ==========================================

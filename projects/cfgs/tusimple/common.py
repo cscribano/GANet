@@ -2,7 +2,7 @@
     config file of the small version of GANet for tusimple
 """
 dataset_type = 'BDD100KDataset'
-data_root = "/home/mmenabeni/michele/GANet"
+data_root = "/home/michelem/GANet"
 
 num_lane_classes = 8
 max_lane_num = 100 # 这个只用于创建align的车道target(用于deform点的监督)
