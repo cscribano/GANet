@@ -54,7 +54,7 @@ class DeformConvFunction(Function):
             value_t=torch.tensor([0.0], dtype=torch.float32))
 
         return g.op(
-            'ModulatedDeformConv2d',
+            'CustomTorchOps::ModulatedDeformConv2d',
             input,
             offset,
             mask,

@@ -14,7 +14,7 @@ import numpy as np
 from mmdet.models import build_loss
 from mmdet.models import HEADS
 from .dense_heads.ctnet_head import CtnetHead
-import torchshow as ts
+#import torchshow as ts
 
 def compute_locations(shape, device):
     pos = torch.arange(
