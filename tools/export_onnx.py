@@ -72,7 +72,6 @@ def main():
             args.output,
             export_params=True,
             opset_version=args.opset,
-            custom_opsets={'trt.plugins': 1},
             do_constant_folding=True,
             input_names=['image'],
             output_names=['kpts_hm', 'pts_offset', 'int_offset'],
@@ -80,7 +79,7 @@ def main():
 
     print('Exported {}'.format(args.output))
     print('Input:  image [1, 3, {}, {}]'.format(args.height, args.width))
-    print('Custom operator: trt.plugins::DCNv2_TRT')
+    print('Custom operator: ::ModulatedDeformConv2d')
 
 
 if __name__ == '__main__':

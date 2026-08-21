@@ -16,7 +16,7 @@ import torch
 from tools.ganet.tusimple.tusimple_evaluate import LaneEval
 from projects.plugin.datasets.pipelines.lane_target_collect import *
 from projects.plugin.datasets.pipelines.albumentation import *
-from .lane_metric import LaneF1Metric
+#from .lane_metric import LaneF1Metric
 @DATASETS.register_module()
 class BDD100KDataset(CustomDataset):
 

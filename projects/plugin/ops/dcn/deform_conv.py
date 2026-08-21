@@ -1,4 +1,5 @@
 import math
+import sys
 
 import torch
 import torch.nn as nn
@@ -17,26 +18,53 @@ class DeformConvFunction(Function):
     @staticmethod
     def symbolic(g, input, offset, weight, stride=1, padding=0, dilation=1,
                  groups=1, deformable_groups=1, im2col_step=64):
-        """Export deformable convolution as a TensorRT plugin node.
+        """Export unmodulated DCN through TensorRT's modulated DCN plugin.
 
-        The attributes deliberately mirror the arguments of this autograd
-        function.  A TensorRT plugin creator named ``DCNv2_TRT`` can consume
-        the node after ONNX parsing.
+        GANet's DCN has neither modulation nor bias, so an all-ones mask and
+        an all-zero bias preserve the original operation exactly. TensorRT's
+        plugin expects inputs in the order x, offset, mask, weight, bias.
         """
         stride = _pair(stride)
         padding = _pair(padding)
         dilation = _pair(dilation)
+
+        # offset is [N, 2 * deformable_group * kH * kW, outH, outW].
+        # Taking every other channel yields the required mask shape, and
+        # ConstantOfShape materializes a mask with the same floating dtype.
+        mask_template = g.op(
+            'Slice',
+            offset,
+            g.op('Constant', value_t=torch.tensor([0], dtype=torch.long)),
+            g.op('Constant', value_t=torch.tensor([sys.maxsize], dtype=torch.long)),
+            g.op('Constant', value_t=torch.tensor([1], dtype=torch.long)),
+            g.op('Constant', value_t=torch.tensor([2], dtype=torch.long)))
+        mask = g.op(
+            'ConstantOfShape',
+            g.op('Shape', mask_template),
+            value_t=torch.tensor([1.0], dtype=torch.float32))
+
+        # weight is [out_channels, in_channels // group, kH, kW].
+        weight_shape = g.op('Shape', weight)
+        out_channels = g.op(
+            'Gather', weight_shape,
+            g.op('Constant', value_t=torch.tensor([0], dtype=torch.long)),
+            axis_i=0)
+        bias = g.op(
+            'ConstantOfShape', out_channels,
+            value_t=torch.tensor([0.0], dtype=torch.float32))
+
         return g.op(
-            'trt.plugins::DCNv2_TRT',
+            'ModulatedDeformConv2d',
             input,
             offset,
+            mask,
             weight,
+            bias,
             stride_i=list(stride),
             padding_i=list(padding),
             dilation_i=list(dilation),
-            groups_i=groups,
-            deformable_groups_i=deformable_groups,
-            im2col_step_i=im2col_step)
+            group_i=groups,
+            deformable_group_i=deformable_groups)
 
     @staticmethod
     def forward(ctx,

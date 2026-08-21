@@ -19,3 +19,4 @@ bdd100k/
 *.log
 *.log.json
 .eggs/
+logs/*
