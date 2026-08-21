@@ -52,10 +52,12 @@ class GANet(SingleStageDetector):
     def forward(self, img, img_metas=None, targets=None, return_loss=True, **kwargs):
         img = img[0]
         img_metas = img_metas[0]
-        if return_loss:
+        """if return_loss:
             return self.forward_train(img, img_metas, targets, **kwargs)
         else:
-            return self.forward_test(img, img_metas, **kwargs)
+            return self.forward_test(img, img_metas, **kwargs)"""
+        y = self.bbox_head.forward(x)
+        return y
     
     def show_result(self,
                     img,

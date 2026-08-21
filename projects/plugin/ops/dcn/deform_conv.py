@@ -15,6 +15,30 @@ from . import deform_conv_ext
 class DeformConvFunction(Function):
 
     @staticmethod
+    def symbolic(g, input, offset, weight, stride=1, padding=0, dilation=1,
+                 groups=1, deformable_groups=1, im2col_step=64):
+        """Export deformable convolution as a TensorRT plugin node.
+
+        The attributes deliberately mirror the arguments of this autograd
+        function.  A TensorRT plugin creator named ``DCNv2_TRT`` can consume
+        the node after ONNX parsing.
+        """
+        stride = _pair(stride)
+        padding = _pair(padding)
+        dilation = _pair(dilation)
+        return g.op(
+            'trt.plugins::DCNv2_TRT',
+            input,
+            offset,
+            weight,
+            stride_i=list(stride),
+            padding_i=list(padding),
+            dilation_i=list(dilation),
+            groups_i=groups,
+            deformable_groups_i=deformable_groups,
+            im2col_step_i=im2col_step)
+
+    @staticmethod
     def forward(ctx,
                 input,
                 offset,
