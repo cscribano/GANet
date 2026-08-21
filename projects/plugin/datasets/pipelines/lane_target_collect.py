@@ -166,6 +166,7 @@ class CollectLanePoints(Collect):
     def __init__(
             self,
             max_lane_num,
+            num_classes,
             lane_extend=False,
             keys=['img', 'targets'],
             gaussian_hyper=dict(
@@ -182,6 +183,7 @@ class CollectLanePoints(Collect):
             interval = None,
     ):
         self.keys = keys
+        self.num_classes = num_classes
         self.gaussian_hyper = gaussian_hyper
         self.max_lane_num = max_lane_num
 
@@ -225,7 +227,7 @@ class CollectLanePoints(Collect):
         results['mask_shape'] = [mask_h, mask_w]
 
         # gt init
-        kpts_hm = np.zeros((1, hm_h, hm_w), np.float32)
+        kpts_hm = np.zeros((self.num_classes, hm_h, hm_w), np.float32)
         int_offset = np.zeros((2, hm_h, hm_w), np.float32)  # down sample offset
         pts_offset = np.zeros((2 * 1, hm_h, hm_w), np.float32)  # key points -> center points offset
         offset_mask = np.zeros((1, hm_h, hm_w), np.float32)
@@ -233,6 +235,7 @@ class CollectLanePoints(Collect):
 
         # gt heatmap and ins of bank
         gt_points = results['gt_points']  # need some points
+        id_classes = results['id_classes']
         end_points = []
         start_points = []
         gt_hm_lanes = {}
@@ -260,8 +263,7 @@ class CollectLanePoints(Collect):
                 gauss_mask = kpts_hm
             gt_hm_lanes[l] = DC(to_tensor(lane_points_align).float(), stack=True, pad_dims=None)
 
-        # print(len(gt_points))
-        for pts in gt_points:  # per lane
+        for lane_idx, pts in enumerate(gt_points):  # per lane
             pts = convert_scale(pts, self.hm_down_scale)
             if len(pts) < 2:
                 continue
@@ -275,6 +277,7 @@ class CollectLanePoints(Collect):
 
             pts = sorted(pts, key=cmp_to_key(lambda a, b: b[-1] - a[-1]))  # down sort by y
             pts = clamp_line(pts, box=[0, 0, hm_w - 1, hm_h - 1], min_length=1)
+            lane_class = id_classes[lane_idx]
 
             if pts is not None and len(pts) > 1:
                 joint_points = []
@@ -287,7 +290,7 @@ class CollectLanePoints(Collect):
 
                 for pt in pts:
                     pt_int = (int(pt[0]), int(pt[1]))
-                    draw_umich_gaussian(kpts_hm[0], pt_int, radius=self.gaussian_hyper['radius'])  # key points
+                    draw_umich_gaussian(kpts_hm[lane_class], pt_int, radius=self.gaussian_hyper['radius'])  # key points
                     reg_x = pt[0] - pt_int[0]
                     reg_y = pt[1] - pt_int[1]
                     int_offset[0, pt_int[1], pt_int[0]] = reg_x  # [C H W]

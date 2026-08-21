@@ -3,7 +3,7 @@ from projects.cfgs.tusimple.common import *
 
 batch_size = 64
 num_workers = 32
-work_dir = './work_dirs/bdd100k/small'
+work_dir = './work_dirs/bdd100k/small_right_post'
 load_from = None
 resume_from = None
 
@@ -91,6 +91,7 @@ CollectLanePoints = dict(
     type='CollectLanePoints',
     keys=['img', 'targets'],
     max_lane_num = max_lane_num,
+    num_classes=num_lane_classes,
     lane_extend = False,
     gaussian_hyper=gaussian_hyper,
     fpn_cfg=dict(
@@ -121,7 +122,7 @@ data = dict(
     workers_per_gpu=num_workers,
     train=dict(
         type=dataset_type,
-        torch_file = "/home/mmenabeni/michele/GANet/train_gt.pt",
+        torch_file = "/home/michelem/GANet/train_gt.pt",
         data_root=data_root,
         pipeline=train_pipeline,
         test_mode=False,
@@ -130,7 +131,7 @@ data = dict(
     ),
     test=dict(
         type=dataset_type,
-        torch_file = "/home/mmenabeni/michele/GANet/val_gt.pt",
+        torch_file = "/home/michelem/GANet/test_gt.pt",
         data_root=data_root,
         pipeline=val_pipeline,
         test_mode=False,
@@ -139,7 +140,7 @@ data = dict(
     ),
     val=dict(
         type=dataset_type,
-        torch_file = "/home/mmenabeni/michele/GANet/val_gt.pt",
+        torch_file = "/home/michelem/GANet/val_gt.pt",
         data_root=data_root,
         pipeline=val_pipeline,
         test_mode=True,

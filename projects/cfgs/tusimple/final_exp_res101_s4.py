@@ -1,9 +1,9 @@
 from projects.cfgs.tusimple.test_common_s4 import *
 from projects.cfgs.tusimple.common import *
 
-batch_size = 8
-num_workers = 4
-work_dir = './work_dirs/tusimple/large'
+batch_size = 64
+num_workers = 32
+work_dir = './work_dirs/bdd100k/large_right_post'
 load_from = None
 resume_from = None
 
@@ -46,7 +46,7 @@ model = dict(
             attn_out_dims=[attn_out_dim, attn_out_dim],
             strides=[1, 1],
             ratios=[4, 4],
-            pos_shape=(1, 10, 25),
+            pos_shape=(1, 10, 20),
         ),
         dcn_point_num=dcn_point_num,
         deconv_layer=deconv_layer,
@@ -91,6 +91,7 @@ CollectLanePoints = dict(
     type='CollectLanePoints',
     keys=['img', 'targets'],
     max_lane_num = max_lane_num,
+    num_classes=num_lane_classes,
     lane_extend = False,
     gaussian_hyper=gaussian_hyper,
     fpn_cfg=dict(
@@ -121,26 +122,28 @@ data = dict(
     workers_per_gpu=num_workers,
     train=dict(
         type=dataset_type,
+        torch_file = "/home/mmenabeni/michele/GANet/train_gt.pt",
         data_root=data_root,
-        data_list=train_data_list,
         pipeline=train_pipeline,
         test_mode=False,
         work_dir=work_dir,
-    ),
-    val=dict(
-        type=dataset_type,
-        data_root=data_root,
-        data_list=val_data_list,
-        pipeline=val_pipeline,
-        test_mode=False,
-        work_dir=work_dir,
+        split_folder="train",
     ),
     test=dict(
         type=dataset_type,
+        torch_file = "/home/mmenabeni/michele/GANet/val_gt.pt",
         data_root=data_root,
-        data_list=test_data_list,
-        test_suffix='.jpg',
+        pipeline=val_pipeline,
+        test_mode=False,
+        work_dir=work_dir,
+        split_folder="val",
+    ),
+    val=dict(
+        type=dataset_type,
+        torch_file = "/home/mmenabeni/michele/GANet/val_gt.pt",
+        data_root=data_root,
         pipeline=val_pipeline,
         test_mode=True,
         work_dir=work_dir,
+        split_folder="val",
     ))
